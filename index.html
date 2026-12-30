@@ -878,16 +878,19 @@
                 return true;
             });
 
+            const hasHours = x => Boolean(x.specialHours || (x.hours && Object.keys(x.hours).length > 0));
+
             filtered.sort((a, b) => {
                 if (sort === 'type') {
                     const d = (TYPE_PRIORITY[a.type] ?? 99) - (TYPE_PRIORITY[b.type] ?? 99);
-                    return d !== 0 ? d : a.name.localeCompare(b.name, 'ko');
-                }
-                if (sort === 'district') {
+                    if (d !== 0) return d;
+                } else if (sort === 'district') {
                     const d = a.districtKey.localeCompare(b.districtKey, 'ko');
-                    return d !== 0 ? d : a.name.localeCompare(b.name, 'ko');
+                    if (d !== 0) return d;
                 }
-                const score = x => (x.moonlight ? 2 : x.latePharm ? 1 : 0);
+
+                // 달빛어린이병원(3) -> 공공심야약국(2) -> 진료시간 있음(1) -> 미등록(0)
+                const score = x => (x.moonlight ? 3 : x.latePharm ? 2 : (hasHours(x) ? 1 : 0));
                 const sd = score(b) - score(a);
                 return sd !== 0 ? sd : a.name.localeCompare(b.name, 'ko');
             });
@@ -908,7 +911,7 @@
             if (item.specialHours) return item.specialHours;
             const val = item.hours && item.hours[TODAY_KEY];
             if (val && String(val).trim()) return String(val).trim();
-            if (!item.hours || Object.keys(item.hours).length === 0) return '진료시간 정보 없음';
+            if (!item.hours || Object.keys(item.hours).length === 0) return '진료시간 미등록 · 유선 확인';
             return '오늘 휴진/정보 없음';
         }
 
