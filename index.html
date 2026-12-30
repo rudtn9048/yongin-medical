@@ -499,16 +499,46 @@
         // 0. 달빛어린이병원 / 공공심야약국 지정 목록 (변경 시 여기만 수정)
         // ============================================================
         const MOONLIGHT_LIST = [
-            { district: '기흥구', name: '강남병원' },
-            { district: '기흥구', name: '용인아이들병원' }
+            {
+                district: '기흥구',
+                name: '강남병원',
+                hoursText: '평일 08:30~23:00 (달빛 야간 18:00~23:00) / 주말·공휴일 08:30~18:00',
+                lunch: '12:30~13:30'
+            },
+            {
+                district: '기흥구',
+                name: '용인아이들병원',
+                hoursText: '평일 08:00~23:00 (달빛 야간 18:00~23:00) / 주말·공휴일 09:00~18:00',
+                lunch: '점심 13:00~14:00 / 저녁 17:30~18:00'
+            }
         ];
 
         const LATE_NIGHT_PHARM_LIST = [
-            { district: '처인구', name: '남사약국' },
-            { district: '처인구', name: '신건강100세약국' },
-            { district: '기흥구', name: '셀메드주오약국' },
-            { district: '수지구', name: '상현역 중앙약국' },
-            { district: '수지구', name: '앞서가는 21세기 약국' }
+            {
+                district: '처인구',
+                name: '남사약국',
+                hoursText: '평일 09:00~21:00 / 토 09:00~17:30 · 공공심야 매일 21:00~24:00'
+            },
+            {
+                district: '처인구',
+                name: '신건강100세약국',
+                hoursText: '평일 09:00~18:00 / 토 09:00~14:00 · 공공심야 매일 21:00~24:00'
+            },
+            {
+                district: '기흥구',
+                name: '셀메드주오약국',
+                hoursText: '09:00~24:00 (공공심야 매일 21:00~24:00)'
+            },
+            {
+                district: '수지구',
+                name: '상현역 중앙약국',
+                hoursText: '평일 09:00~23:40(금 10:00~23:50) / 일 17:00~23:40 · 공공심야 매일 21:00~24:00'
+            },
+            {
+                district: '수지구',
+                name: '앞서가는 21세기 약국',
+                hoursText: '09:00~익일 01:00 (공공심야 매일 22:00~01:00)'
+            }
         ];
 
         // ============================================================
@@ -637,7 +667,7 @@
             return LATE_NIGHT_PHARM_LIST.some(e => n.includes(normalizeName(e.name)) && (!e.district || districtKey === e.district));
         }
 
-        function normalizeRecord(item) {
+       function normalizeRecord(item) {
             const name = String(item.name || '').trim() || '기관명 없음';
             const type = String(item.type || '').trim() || '의원';
             const addr = String(item.addr || item.address || '').trim();
@@ -650,6 +680,11 @@
                 ? item.hours
                 : {};
 
+            const nName = normalizeName(name);
+            const moonlightInfo = type === '약국' ? null : MOONLIGHT_LIST.find(e => nName.includes(normalizeName(e.name)) && (!e.district || districtKey === e.district));
+            const latePharmInfo = type !== '약국' ? null : LATE_NIGHT_PHARM_LIST.find(e => nName.includes(normalizeName(e.name)) && (!e.district || districtKey === e.district));
+            const specialHours = moonlightInfo ? moonlightInfo.hoursText : (latePharmInfo ? latePharmInfo.hoursText : '');
+
             return {
                 name,
                 type,
@@ -661,13 +696,14 @@
                 y: item.y || '',
                 departments,
                 hours,
-                lunch: String(item.lunch || '').trim(),
+                lunch: (moonlightInfo && moonlightInfo.lunch) ? moonlightInfo.lunch : String(item.lunch || '').trim(),
                 holiday_note: String(item.holiday_note || '').trim(),
                 night: Boolean(item.night),
                 saturday: Boolean(item.saturday),
                 sunday: Boolean(item.sunday),
-                moonlight: checkMoonlight(name, type, districtKey, item.moonlight),
-                latePharm: checkLateNightPharm(name, type, districtKey, item.late_night_pharm)
+                specialHours,
+                moonlight: typeof item.moonlight === 'boolean' ? item.moonlight : Boolean(moonlightInfo),
+                latePharm: typeof item.late_night_pharm === 'boolean' ? item.late_night_pharm : Boolean(latePharmInfo)
             };
         }
 
@@ -869,6 +905,7 @@
         }
 
         function getTodayHoursText(item) {
+            if (item.specialHours) return item.specialHours;
             const val = item.hours && item.hours[TODAY_KEY];
             if (val && String(val).trim()) return String(val).trim();
             if (!item.hours || Object.keys(item.hours).length === 0) return '진료시간 정보 없음';
